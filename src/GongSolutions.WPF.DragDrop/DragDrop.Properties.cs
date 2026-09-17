@@ -323,7 +323,13 @@ namespace GongSolutions.Wpf.DragDrop
                     throw new ArgumentException("Unknown value for eventType: " + eventType.ToString(), nameof(eventType));
             }
 
-            Mouse.OverrideCursor = null;
+            // Targets are also unregistered during ordinary template/page changes.
+            // Only clean up during our drag; even assigning null again asks WPF to
+            // update the native cursor and can overwrite a WinForms overlay cursor.
+            if (_dragInProgress && Mouse.OverrideCursor != null)
+            {
+                Mouse.OverrideCursor = null;
+            }
         }
 
         /// <summary>
