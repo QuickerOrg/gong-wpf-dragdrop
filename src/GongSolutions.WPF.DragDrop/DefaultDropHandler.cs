@@ -232,7 +232,8 @@ namespace GongSolutions.Wpf.DragDrop
             dropHintInfo.DropTargetHintAdorner = DropTargetAdorners.Hint;
         }
 
-#if !NETCOREAPP3_1_OR_GREATER
+// Keep the net462 public class methods when Quicker moves its reference to net10.
+#if !NETCOREAPP3_1_OR_GREATER || NET10_0_OR_GREATER
         /// <inheritdoc />
         public void DragEnter(IDropInfo dropInfo)
         {
@@ -261,7 +262,7 @@ namespace GongSolutions.Wpf.DragDrop
             }
         }
 
-#if !NETCOREAPP3_1_OR_GREATER
+#if !NETCOREAPP3_1_OR_GREATER || NET10_0_OR_GREATER
         /// <inheritdoc />
         public void DragLeave(IDropInfo dropInfo)
         {
