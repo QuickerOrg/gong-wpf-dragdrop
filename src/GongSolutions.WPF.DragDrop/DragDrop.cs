@@ -642,6 +642,8 @@ namespace GongSolutions.Wpf.DragDrop
                                 dataObject = new DataObject(dragInfo.DataFormat.Name, dragInfo.Data);
                             }
 
+                            var formatsToScrub = ScrubDataObjectAfterDrag ? SnapshotDataObjectFormats(dataObject) : null;
+
                             try
                             {
                                 _dragInProgress = true;
@@ -690,12 +692,76 @@ namespace GongSolutions.Wpf.DragDrop
                             }
                             finally
                             {
+                                ScrubDataObject(dataObject, formatsToScrub);
                                 MouseHelper.UnHook();
                                 _dragInProgress = false;
                                 _dragInfo = null;
                             }
                         }
                     }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Placeholder written over the drag source data after a drag and drop operation finished.
+        /// </summary>
+        private static readonly object ScrubbedDataPlaceholder = new ScrubbedDragData();
+
+        private sealed class ScrubbedDragData
+        {
+            public override string ToString() => "[drag data released]";
+        }
+
+        /// <summary>
+        /// Takes the formats which are stored in the drag source <see cref="System.Windows.DataObject"/> before the drag starts.
+        /// Returns <c>null</c> for any other data object type.
+        /// </summary>
+        internal static string[] SnapshotDataObjectFormats(object dataObject)
+        {
+            if (dataObject is not System.Windows.DataObject wpfDataObject)
+            {
+                return null;
+            }
+
+            try
+            {
+                return wpfDataObject.GetFormats(false);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("GongSolutions.Wpf.DragDrop: failed to snapshot drag data formats: {0}", ex);
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Overwrites the snapshotted formats with a placeholder, so the drag data can be collected even if a
+        /// COM client (or the runtime itself) keeps the data object or one of its format enumerators alive.
+        /// Formats added during the drag (e.g. by the shell drag image helper) are not touched.
+        /// Every format is handled separately, a failing format does not prevent the others.
+        /// </summary>
+        internal static void ScrubDataObject(object dataObject, string[] formats)
+        {
+            if (formats == null || formats.Length == 0 || dataObject is not System.Windows.DataObject wpfDataObject)
+            {
+                return;
+            }
+
+            foreach (var format in formats)
+            {
+                if (string.IsNullOrEmpty(format))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    wpfDataObject.SetData(format, ScrubbedDataPlaceholder, false);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Trace.TraceWarning("GongSolutions.Wpf.DragDrop: failed to scrub drag data format '{0}': {1}", format, ex);
                 }
             }
         }

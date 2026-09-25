@@ -30,6 +30,15 @@ namespace GongSolutions.Wpf.DragDrop
         public static IRootElementFinder DefaultRootElementFinder { get; } = new RootElementFinder();
 
         /// <summary>
+        /// Gets or sets whether the formats of the drag source <see cref="System.Windows.DataObject"/> are overwritten
+        /// with a placeholder after the drag and drop operation finished (also on cancel and exceptions).
+        /// This releases the dragged data even if the data object stays referenced by COM (e.g. the .NET 10 WPF
+        /// EnumFormatEtc reference leak). Only formats that existed before the drag starts are overwritten.
+        /// The default is <c>true</c>.
+        /// </summary>
+        public static bool ScrubDataObjectAfterDrag { get; set; } = true;
+
+        /// <summary>
         /// Gets or sets the data format which will be used for the drag and drop operations.
         /// </summary>
         [System.Diagnostics.CodeAnalysis.SuppressMessage("WpfAnalyzers.Correctness", "WPF0150:Use nameof() instead of literal.", Justification = "<Pending>")]
