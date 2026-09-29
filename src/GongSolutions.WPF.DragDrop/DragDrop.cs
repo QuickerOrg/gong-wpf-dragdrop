@@ -527,6 +527,15 @@ namespace GongSolutions.Wpf.DragDrop
         {
             if (HitTestUtilities.HitTest4Type<ToggleButton>(sender, elementPosition))
             {
+                // Skip the selection handling, but do not keep the pending drag info of this drag source alive.
+                // Only clear it when it belongs to this sender, so a nested drag source further down the
+                // (tunneling) route still gets its own mouse up handling.
+                if (ReferenceEquals(_dragInfo?.VisualSource, sender))
+                {
+                    _dragInfo = null;
+                    _clickSupressItem = null;
+                }
+
                 return;
             }
 
@@ -573,6 +582,7 @@ namespace GongSolutions.Wpf.DragDrop
                 if (_dragInfo.MouseButton == MouseButton.Left && !e.TouchDevice.IsActive)
                 {
                     _dragInfo = null;
+                    _clickSupressItem = null;
                     return;
                 }
 
@@ -587,6 +597,7 @@ namespace GongSolutions.Wpf.DragDrop
                 if (_dragInfo.MouseButton == MouseButton.Left && e.LeftButton == MouseButtonState.Released)
                 {
                     _dragInfo = null;
+                    _clickSupressItem = null;
                     return;
                 }
 
@@ -595,6 +606,7 @@ namespace GongSolutions.Wpf.DragDrop
                     && e.RightButton == MouseButtonState.Released)
                 {
                     _dragInfo = null;
+                    _clickSupressItem = null;
                     return;
                 }
 
@@ -636,6 +648,7 @@ namespace GongSolutions.Wpf.DragDrop
                                 {
                                     // it's bad if the Data is null, cause the DataObject constructor will raise an ArgumentNullException
                                     _dragInfo = null; // maybe not necessary or should not set here to null
+                                    _clickSupressItem = null;
                                     return;
                                 }
 
@@ -696,6 +709,13 @@ namespace GongSolutions.Wpf.DragDrop
                                 MouseHelper.UnHook();
                                 _dragInProgress = false;
                                 _dragInfo = null;
+                                _clickSupressItem = null;
+
+                                // A drop on a non Gong target (e.g. another application) never runs DropTargetOnDrop,
+                                // so the previews/adorner (and their placement targets) would stay referenced here.
+                                DragDropPreview = null;
+                                DragDropEffectPreview = null;
+                                DropTargetAdorner = null;
                             }
                         }
                     }

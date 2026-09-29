@@ -8,11 +8,15 @@ namespace GongSolutions.Wpf.DragDrop.Utilities
     internal static class MouseHelper
     {
         private static System.Windows.Threading.DispatcherTimer _timer;
+        private static EventHandler _tickHandler;
 
         internal static void HookMouseMove(IDragSource dragHandler, Action<System.Windows.Point> mouseMoveHandler)
         {
+            // Release any previous hook first, so a stale timer never outlives its drag operation.
+            UnHook();
+
             _timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Input);
-            _timer.Tick += (_, _) =>
+            _tickHandler = (_, _) =>
                 {
                     try
                     {
@@ -29,13 +33,30 @@ namespace GongSolutions.Wpf.DragDrop.Utilities
                         }
                     }
                 };
+            _timer.Tick += _tickHandler;
             _timer.Interval = new TimeSpan(1);
             _timer.Start();
         }
 
         internal static void UnHook()
         {
-            _timer.Stop();
+            // The tick handler captures the drag handler (and through it the drag source),
+            // so drop every static reference once the drag operation is over.
+            var timer = _timer;
+            var tickHandler = _tickHandler;
+            _timer = null;
+            _tickHandler = null;
+
+            if (timer is null)
+            {
+                return;
+            }
+
+            timer.Stop();
+            if (tickHandler != null)
+            {
+                timer.Tick -= tickHandler;
+            }
         }
 
         [StructLayout(LayoutKind.Sequential)]
