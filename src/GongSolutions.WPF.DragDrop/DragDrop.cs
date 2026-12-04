@@ -424,7 +424,7 @@ namespace GongSolutions.Wpf.DragDrop
 
         private static void DragSourceOnTouchDown(object sender, TouchEventArgs e)
         {
-            if (HasNestedDragSource(sender, e.OriginalSource))
+            if (HasNestedDragSource(sender, e.OriginalSource, MouseButton.Left))
             {
                 return;
             }
@@ -451,7 +451,7 @@ namespace GongSolutions.Wpf.DragDrop
 
         private static void DoMouseButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (HasNestedDragSource(sender, e.OriginalSource))
+            if (HasNestedDragSource(sender, e.OriginalSource, e.ChangedButton))
             {
                 return;
             }
@@ -477,7 +477,7 @@ namespace GongSolutions.Wpf.DragDrop
             DragSourceDown(sender, dragInfo, e, elementPosition);
         }
 
-        private static bool HasNestedDragSource(object sender, object originalSource)
+        private static bool HasNestedDragSource(object sender, object originalSource, MouseButton button)
         {
             if (sender is not UIElement source || !GetUseInnermostDragSource(source))
             {
@@ -487,7 +487,8 @@ namespace GongSolutions.Wpf.DragDrop
             var visual = (originalSource as DependencyObject).FindVisualTreeRoot();
             for (var element = visual; element is Visual && element != source; element = VisualTreeHelper.GetParent(element))
             {
-                if (element is UIElement nested && GetUseInnermostDragSource(nested) && GetIsDragSource(nested))
+                if (element is UIElement nested && GetUseInnermostDragSource(nested)
+                    && (button == MouseButton.Right ? GetCanDragWithMouseRightButton(nested) : GetIsDragSource(nested)))
                 {
                     return true;
                 }
