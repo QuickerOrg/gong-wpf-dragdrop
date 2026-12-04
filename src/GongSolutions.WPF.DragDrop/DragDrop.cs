@@ -424,6 +424,11 @@ namespace GongSolutions.Wpf.DragDrop
 
         private static void DragSourceOnTouchDown(object sender, TouchEventArgs e)
         {
+            if (HasNestedDragSource(sender, e.OriginalSource, MouseButton.Left))
+            {
+                return;
+            }
+
             _dragInfo = null;
 
             // Ignore the click if clickCount != 1 or the user has clicked on a scrollbar.
@@ -446,6 +451,11 @@ namespace GongSolutions.Wpf.DragDrop
 
         private static void DoMouseButtonDown(object sender, MouseButtonEventArgs e)
         {
+            if (HasNestedDragSource(sender, e.OriginalSource, e.ChangedButton))
+            {
+                return;
+            }
+
             _dragInfo = null;
 
             // Ignore the click if clickCount != 1 or the user has clicked on a scrollbar.
@@ -465,6 +475,26 @@ namespace GongSolutions.Wpf.DragDrop
                            ?? new DragInfo(sender, e.OriginalSource, e.ChangedButton, item => e.GetPosition(item));
 
             DragSourceDown(sender, dragInfo, e, elementPosition);
+        }
+
+        private static bool HasNestedDragSource(object sender, object originalSource, MouseButton button)
+        {
+            if (sender is not UIElement source || !GetUseInnermostDragSource(source))
+            {
+                return false;
+            }
+
+            var visual = (originalSource as DependencyObject).FindVisualTreeRoot();
+            for (var element = visual; element is Visual && element != source; element = VisualTreeHelper.GetParent(element))
+            {
+                if (element is UIElement nested && GetUseInnermostDragSource(nested)
+                    && (button == MouseButton.Right ? GetCanDragWithMouseRightButton(nested) : GetIsDragSource(nested)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void DragSourceDown(object sender, IDragInfo dragInfo, InputEventArgs e, Point elementPosition)
@@ -510,21 +540,38 @@ namespace GongSolutions.Wpf.DragDrop
 
         private static void DragSourceOnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
-            DragSourceUp(sender, e.GetPosition((IInputElement)sender));
+            DragSourceUp(sender, e.OriginalSource, e.GetPosition((IInputElement)sender));
         }
 
         private static void DragSourceOnMouseRightButtonUp(object sender, MouseButtonEventArgs e)
         {
-            DragSourceUp(sender, e.GetPosition((IInputElement)sender));
+            DragSourceUp(sender, e.OriginalSource, e.GetPosition((IInputElement)sender));
         }
 
         private static void DragSourceOnTouchUp(object sender, TouchEventArgs e)
         {
-            DragSourceUp(sender, e.GetTouchPoint((IInputElement)sender).Position);
+            DragSourceUp(sender, e.OriginalSource, e.GetTouchPoint((IInputElement)sender).Position);
         }
 
-        private static void DragSourceUp(object sender, Point elementPosition)
+        private static void DragSourceUp(object sender, object originalSource, Point elementPosition)
         {
+            var dragInfo = _dragInfo;
+            var source = dragInfo?.VisualSource;
+            var useInnermostSource = source != null && GetUseInnermostDragSource(source);
+            if (useInnermostSource && source != sender)
+            {
+                // The ancestor runs first on the tunneling route. Leave the pending press
+                // for its source, or cancel it if the release is outside that source.
+                var visual = (originalSource as DependencyObject).FindVisualTreeRoot();
+                if (visual != source && (visual is not Visual || !source.IsAncestorOf(visual)))
+                {
+                    _dragInfo = null;
+                    _clickSupressItem = null;
+                }
+
+                return;
+            }
+
             if (HitTestUtilities.HitTest4Type<ToggleButton>(sender, elementPosition))
             {
                 // Skip the selection handling, but do not keep the pending drag info of this drag source alive.
@@ -539,8 +586,6 @@ namespace GongSolutions.Wpf.DragDrop
                 return;
             }
 
-            var dragInfo = _dragInfo;
-
             // If we prevented the control's default selection handling in DragSource_PreviewMouseLeftButtonDown
             // by setting 'e.Handled = true' and a drag was not initiated, manually set the selection here.
             if (dragInfo?.VisualSource is ItemsControl itemsControl && _clickSupressItem != null && _clickSupressItem == dragInfo.SourceItem)
@@ -553,7 +598,11 @@ namespace GongSolutions.Wpf.DragDrop
                 {
                     itemsControl.SetSelectedItem(dragInfo.SourceItem);
 
-                    if (sender != itemsControl && sender is ItemsControl ancestorItemsControl)
+                    if (useInnermostSource)
+                    {
+                        dragInfo.VisualSourceItem?.Focus();
+                    }
+                    else if (sender != itemsControl && sender is ItemsControl ancestorItemsControl)
                     {
                         var ancestorItemContainer = ancestorItemsControl.ContainerFromElement(itemsControl);
 
