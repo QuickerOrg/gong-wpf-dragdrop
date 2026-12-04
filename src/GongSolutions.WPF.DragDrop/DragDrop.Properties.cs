@@ -697,6 +697,23 @@ namespace GongSolutions.Wpf.DragDrop
         }
 
         /// <summary>
+        /// When nested drag sources opt in, the innermost source owns the press and
+        /// restores its selection on release. Other drag sources keep their default behavior.
+        /// </summary>
+        public static readonly DependencyProperty UseInnermostDragSourceProperty =
+            DependencyProperty.RegisterAttached("UseInnermostDragSource", typeof(bool), typeof(DragDrop), new PropertyMetadata(false));
+
+        /// <summary>Gets whether this source delegates presses to nested sources that opt in.</summary>
+        [AttachedPropertyBrowsableForType(typeof(UIElement))]
+        public static bool GetUseInnermostDragSource(DependencyObject element) =>
+            (bool)element.GetValue(UseInnermostDragSourceProperty);
+
+        /// <summary>Sets whether this source delegates presses to nested sources that opt in.</summary>
+        [AttachedPropertyBrowsableForType(typeof(UIElement))]
+        public static void SetUseInnermostDragSource(DependencyObject element, bool value) =>
+            element.SetValue(UseInnermostDragSourceProperty, value);
+
+        /// <summary>
         /// Gets or sets whether the drag action should be started only directly on a selected item.
         /// or also on the free control space (e.g. in a ListBox).
         /// </summary>
