@@ -110,6 +110,8 @@ namespace GongSolutions.Wpf.DragDrop
                 uiElement.PreviewTouchMove -= DragSourceOnTouchMove;
 
                 uiElement.GiveFeedback -= DragSourceOnGiveFeedback;
+                uiElement.IsVisibleChanged -= DragSourceOnAvailabilityChanged;
+                uiElement.IsEnabledChanged -= DragSourceOnAvailabilityChanged;
 
                 if ((bool)e.NewValue)
                 {
@@ -122,6 +124,12 @@ namespace GongSolutions.Wpf.DragDrop
                     uiElement.PreviewTouchMove += DragSourceOnTouchMove;
 
                     uiElement.GiveFeedback += DragSourceOnGiveFeedback;
+                    uiElement.IsVisibleChanged += DragSourceOnAvailabilityChanged;
+                    uiElement.IsEnabledChanged += DragSourceOnAvailabilityChanged;
+                }
+                else
+                {
+                    CancelPendingDrag(uiElement);
                 }
             }
         }
