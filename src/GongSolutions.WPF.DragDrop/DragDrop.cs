@@ -430,6 +430,7 @@ namespace GongSolutions.Wpf.DragDrop
             }
 
             _dragInfo = null;
+            _clickSupressItem = null;
 
             // Ignore the click if clickCount != 1 or the user has clicked on a scrollbar.
             var elementPosition = e.GetTouchPoint((IInputElement)sender).Position;
@@ -457,6 +458,7 @@ namespace GongSolutions.Wpf.DragDrop
             }
 
             _dragInfo = null;
+            _clickSupressItem = null;
 
             // Ignore the click if clickCount != 1 or the user has clicked on a scrollbar.
             var elementPosition = e.GetPosition((IInputElement)sender);
@@ -536,6 +538,25 @@ namespace GongSolutions.Wpf.DragDrop
             }
 
             _dragInfo = dragInfo;
+        }
+
+        private static void DragSourceOnAvailabilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+        {
+            if (!(bool)e.NewValue)
+            {
+                CancelPendingDrag(sender);
+            }
+        }
+
+        private static void CancelPendingDrag(object source)
+        {
+            // A hidden, detached or disabled source may never see the matching button-up.
+            // An active drag keeps its state until the DoDragDrop cleanup runs.
+            if (!_dragInProgress && ReferenceEquals(_dragInfo?.VisualSource, source))
+            {
+                _dragInfo = null;
+                _clickSupressItem = null;
+            }
         }
 
         private static void DragSourceOnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -685,9 +706,14 @@ namespace GongSolutions.Wpf.DragDrop
                     var dragHandler = TryGetDragHandler(dragInfo, sender as UIElement);
                     if (dragHandler.CanStartDrag(dragInfo))
                     {
+                        if (!ReferenceEquals(_dragInfo, dragInfo))
+                        {
+                            return;
+                        }
+
                         dragHandler.StartDrag(dragInfo);
 
-                        if (dragInfo.Effects != DragDropEffects.None)
+                        if (ReferenceEquals(_dragInfo, dragInfo) && dragInfo.Effects != DragDropEffects.None)
                         {
                             var dataObject = dragInfo.DataObject;
 
